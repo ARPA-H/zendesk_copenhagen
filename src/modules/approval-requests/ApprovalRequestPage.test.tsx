@@ -215,6 +215,39 @@ describe("ApprovalRequestPage", () => {
     expect(screen.getByText("Attachments")).toBeInTheDocument();
   });
 
+  it("renders attachments on a ticket-less approval request", () => {
+    const ticketlessRequest = {
+      ...mockApprovalRequest,
+      ticket_details: undefined,
+    };
+
+    mockUseApprovalRequest.mockReturnValue({
+      approvalRequest: {
+        ...ticketlessRequest,
+        attachments: [
+          {
+            id: "01M73KGZ2HQ94KS171HQJ6EXCH",
+            filename: "generic file",
+            content_url: "https://example.com/generic",
+            content_type: "application/pdf",
+            size: 24,
+            created_at: "2026-11-10T20:48:50Z",
+            created_by: "approver",
+            malware_scan_status: "malware_not_found",
+          },
+        ],
+      },
+      setApprovalRequest: jest.fn(),
+      isLoading: false,
+      errorFetchingApprovalRequest: null,
+    });
+
+    render(<ApprovalRequestPage {...baseProps} userId={1} />);
+
+    expect(screen.getByText("Attachments")).toBeInTheDocument();
+    expect(screen.getByText("generic file")).toBeInTheDocument();
+  });
+
   it("renders without the attachments section when attachments is absent", () => {
     mockUseApprovalRequest.mockReturnValue({
       approvalRequest: mockApprovalRequest,

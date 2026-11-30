@@ -1,5 +1,5 @@
 import { render } from "../../../test/render";
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import AttachmentList, {
   getFileTypeIconKey,
@@ -177,7 +177,10 @@ describe("AttachmentList", () => {
     });
     const createObjectURLMock = jest.fn(() => "blob:mock-url");
     URL.createObjectURL = createObjectURLMock;
-    const openMock = jest.spyOn(window, "open").mockReturnValue(null);
+    const previewTab = { opener: window, location: { href: "" } };
+    const openMock = jest
+      .spyOn(window, "open")
+      .mockReturnValue(previewTab as unknown as Window);
 
     render(<AttachmentList attachments={attachments} />);
 
@@ -185,6 +188,8 @@ describe("AttachmentList", () => {
       screen.getByRole("button", { name: "Preview file: document.doc" })
     );
 
+    expect(openMock).toHaveBeenCalledWith("", "_blank");
+    expect(previewTab.opener).toBeNull();
     expect(global.fetch).toHaveBeenCalledWith(
       "https://example.com/document.doc",
       expect.objectContaining({})
@@ -192,19 +197,16 @@ describe("AttachmentList", () => {
     expect(createObjectURLMock).toHaveBeenCalledWith(
       expect.objectContaining({ type: "application/pdf" })
     );
-    expect(openMock).toHaveBeenCalledWith(
-      "blob:mock-url",
-      "_blank",
-      "noopener,noreferrer"
-    );
+    expect(previewTab.location.href).toBe("blob:mock-url");
 
     jest.restoreAllMocks();
   });
 
-  it("falls back to opening the content URL when the preview fetch fails", async () => {
+  it("navigates the reserved tab to the content URL when the preview fetch fails", async () => {
     const attachments = [mockAttachment(1, "document.doc")];
     global.fetch = jest.fn().mockRejectedValue(new Error("Network error"));
-    const openMock = jest.spyOn(window, "open").mockReturnValue(null);
+    const previewTab = { opener: window, location: { href: "" } };
+    jest.spyOn(window, "open").mockReturnValue(previewTab as unknown as Window);
 
     render(<AttachmentList attachments={attachments} />);
 
@@ -212,11 +214,77 @@ describe("AttachmentList", () => {
       screen.getByRole("button", { name: "Preview file: document.doc" })
     );
 
-    expect(openMock).toHaveBeenCalledWith(
-      "https://example.com/document.doc",
-      "_blank",
-      "noopener,noreferrer"
+    expect(previewTab.location.href).toBe("https://example.com/document.doc");
+
+    jest.restoreAllMocks();
+  });
+
+  it("downloads the file when the preview tab is blocked", async () => {
+    const attachments = [mockAttachment(1, "document.doc")];
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      blob: () =>
+        Promise.resolve(new Blob(["file data"], { type: "application/pdf" })),
+    });
+    URL.createObjectURL = jest.fn(() => "blob:mock-url");
+    jest.spyOn(window, "open").mockReturnValue(null);
+    const clickSpy = jest
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+
+    render(<AttachmentList attachments={attachments} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Preview file: document.doc" })
     );
+
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    jest.restoreAllMocks();
+  });
+
+  it("keeps other attachments busy until their own action completes", async () => {
+    const attachments = [
+      mockAttachment(1, "first.doc"),
+      mockAttachment(2, "second.doc"),
+    ];
+    const resolvers: Array<() => void> = [];
+    global.fetch = jest.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(() =>
+            resolve({
+              ok: true,
+              blob: () => Promise.resolve(new Blob(["x"])),
+            })
+          );
+        })
+    );
+    URL.createObjectURL = jest.fn(() => "blob:mock-url");
+    jest
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+
+    render(<AttachmentList attachments={attachments} />);
+
+    const first = screen.getByRole("button", {
+      name: "Download file: first.doc",
+    });
+    const second = screen.getByRole("button", {
+      name: "Download file: second.doc",
+    });
+
+    await userEvent.click(first);
+    await userEvent.click(second);
+    expect(first).toBeDisabled();
+    expect(second).toBeDisabled();
+
+    await act(async () => resolvers[0]());
+    await waitFor(() => expect(first).toBeEnabled());
+    expect(second).toBeDisabled();
+
+    await act(async () => resolvers[1]());
+    await waitFor(() => expect(second).toBeEnabled());
 
     jest.restoreAllMocks();
   });
@@ -263,10 +331,15 @@ describe("AttachmentList", () => {
     jest.restoreAllMocks();
   });
 
-  it("falls back to opening the content URL when the download fetch fails", async () => {
+  it("falls back to a direct link to the content URL when the download fetch fails", async () => {
     const attachments = [mockAttachment(1, "document.doc")];
     global.fetch = jest.fn().mockRejectedValue(new Error("Network error"));
     const openMock = jest.spyOn(window, "open").mockReturnValue(null);
+    jest
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        expect(this.href).toBe("https://example.com/document.doc");
+      });
 
     render(<AttachmentList attachments={attachments} />);
 
@@ -274,11 +347,8 @@ describe("AttachmentList", () => {
       screen.getByRole("button", { name: "Download file: document.doc" })
     );
 
-    expect(openMock).toHaveBeenCalledWith(
-      "https://example.com/document.doc",
-      "_blank",
-      "noopener,noreferrer"
-    );
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+    expect(openMock).not.toHaveBeenCalled();
 
     jest.restoreAllMocks();
   });

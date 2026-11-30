@@ -195,7 +195,9 @@ interface AttachmentListProps {
 function AttachmentList({ attachments }: AttachmentListProps) {
   const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [busyAttachmentId, setBusyAttachmentId] = useState<string | null>(null);
+  const [busyAttachmentIds, setBusyAttachmentIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const isCollapsible = attachments.length > MAX_VISIBLE_ATTACHMENTS;
   const visibleAttachments =
@@ -240,33 +242,34 @@ function AttachmentList({ attachments }: AttachmentListProps) {
     attachment: ApprovalRequestAttachment,
     action: () => Promise<void>
   ) => {
-    setBusyAttachmentId(attachment.id);
+    setBusyAttachmentIds((ids) => new Set(ids).add(attachment.id));
 
     try {
       await action();
     } finally {
-      setBusyAttachmentId(null);
+      setBusyAttachmentIds((ids) => {
+        const next = new Set(ids);
+        next.delete(attachment.id);
+        return next;
+      });
     }
   };
 
-  const handlePreview = async (attachment: ApprovalRequestAttachment) => {
-    let blobUrl: string | undefined;
+  const scheduleRevoke = (blobUrl: string) => {
+    setTimeout(
+      () => URL.revokeObjectURL(blobUrl),
+      PREVIEW_BLOB_URL_KEEP_ALIVE_MS
+    );
+  };
 
-    try {
-      const blob = await fetchAttachmentAsBlob(attachment);
-      blobUrl = URL.createObjectURL(blob);
-      window.open(blobUrl, "_blank", "noopener,noreferrer");
-      setTimeout(
-        () => URL.revokeObjectURL(blobUrl!),
-        PREVIEW_BLOB_URL_KEEP_ALIVE_MS
-      );
-    } catch {
-      if (blobUrl) {
-        URL.revokeObjectURL(blobUrl);
-      }
-
-      window.open(attachment.content_url, "_blank", "noopener,noreferrer");
-    }
+  const clickAnchor = (href: string, download: string) => {
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = download;
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   };
 
   const handleDownload = async (attachment: ApprovalRequestAttachment) => {
@@ -275,22 +278,45 @@ function AttachmentList({ attachments }: AttachmentListProps) {
     try {
       const blob = await fetchAttachmentAsBlob(attachment);
       blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = attachment.filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(
-        () => URL.revokeObjectURL(blobUrl!),
-        PREVIEW_BLOB_URL_KEEP_ALIVE_MS
-      );
+      clickAnchor(blobUrl, attachment.filename);
+      scheduleRevoke(blobUrl);
     } catch {
       if (blobUrl) {
         URL.revokeObjectURL(blobUrl);
       }
 
-      window.open(attachment.content_url, "_blank", "noopener,noreferrer");
+      // An anchor click does not need a new window, so a slow fetch cannot
+      // get this fallback blocked as a popup
+      clickAnchor(attachment.content_url, attachment.filename);
+    }
+  };
+
+  const handlePreview = async (attachment: ApprovalRequestAttachment) => {
+    // Reserve the tab synchronously, while the click's user activation is
+    // still valid; the fetch below can outlast it and a delayed window.open
+    // would be silently rejected by popup blockers.
+    const previewTab = window.open("", "_blank");
+
+    if (!previewTab) {
+      // Tab blocked: deliver the file as a download instead of failing silently
+      await handleDownload(attachment);
+      return;
+    }
+
+    previewTab.opener = null;
+    let blobUrl: string | undefined;
+
+    try {
+      const blob = await fetchAttachmentAsBlob(attachment);
+      blobUrl = URL.createObjectURL(blob);
+      previewTab.location.href = blobUrl;
+      scheduleRevoke(blobUrl);
+    } catch {
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+      }
+
+      previewTab.location.href = attachment.content_url;
     }
   };
 
@@ -307,6 +333,7 @@ function AttachmentList({ attachments }: AttachmentListProps) {
           const isBlocked =
             attachment.malware_scan_status === MALWARE_FOUND_STATUS;
           const isPreviewableFile = isPreviewable(attachment.content_type);
+          const isBusy = busyAttachmentIds.has(attachment.id);
           const FileTypeIcon =
             FILE_TYPE_ICONS[getFileTypeIconKey(attachment.content_type)];
 
@@ -335,7 +362,7 @@ function AttachmentList({ attachments }: AttachmentListProps) {
                         isBasic
                         isPill
                         focusInset
-                        disabled={busyAttachmentId === attachment.id}
+                        disabled={isBusy}
                         onClick={() =>
                           runWithBusyState(attachment, () =>
                             handlePreview(attachment)
@@ -347,7 +374,7 @@ function AttachmentList({ attachments }: AttachmentListProps) {
                           { fileName: attachment.filename }
                         )}
                       >
-                        {busyAttachmentId === attachment.id ? (
+                        {isBusy ? (
                           <Spinner size="small" />
                         ) : (
                           <EyeIcon aria-hidden="true" />
@@ -360,7 +387,7 @@ function AttachmentList({ attachments }: AttachmentListProps) {
                       isBasic
                       isPill
                       focusInset
-                      disabled={busyAttachmentId === attachment.id}
+                      disabled={isBusy}
                       onClick={() =>
                         runWithBusyState(attachment, () =>
                           handleDownload(attachment)
@@ -372,7 +399,7 @@ function AttachmentList({ attachments }: AttachmentListProps) {
                         { fileName: attachment.filename }
                       )}
                     >
-                      {busyAttachmentId === attachment.id ? (
+                      {isBusy ? (
                         <Spinner size="small" />
                       ) : (
                         <DownloadIcon aria-hidden="true" />
