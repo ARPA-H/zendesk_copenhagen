@@ -7459,10 +7459,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@zendesk/help-center-wysiwyg@npm:1.1.6":
-  version: 1.1.6
-  resolution: "@zendesk/help-center-wysiwyg@npm:1.1.6"
-  checksum: 10c0/9b67792ef895f5529984effc887d6eb7c987cebb0b0167f2c6acb0a3e62ffe19dcbde274d8017fcf0d3f8a805814cc9381770e226ffd9c211000278f4afaca8a
+"@zendesk/help-center-wysiwyg@npm:2.0.1":
+  version: 2.0.1
+  resolution: "@zendesk/help-center-wysiwyg@npm:2.0.1"
+  checksum: 10c0/d68f7f5e6ff7d8b9767ea13d0e7e53658b6aafff9702398addd87a8dd94e965d65d6dbc05e569b452ba7053876fb9fd55ac1218bd92ab8dfcac51160d7e712f9
   languageName: node
   linkType: hard
 
@@ -10158,7 +10158,7 @@ __metadata:
     "@typescript-eslint/eslint-plugin": "npm:^8.72.2"
     "@typescript-eslint/parser": "npm:^8.72.2"
     "@uswds/uswds": "npm:3.14.0"
-    "@zendesk/help-center-wysiwyg": "npm:1.1.6"
+    "@zendesk/help-center-wysiwyg": "npm:2.0.1"
     "@zendesk/zcli": "npm:2.4.0"
     "@zendeskgarden/container-grid": "npm:^3.0.21"
     "@zendeskgarden/container-utilities": "npm:^2.0.5"
