@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@iconify/react": "^6.0.4",
-    "@zendesk/help-center-wysiwyg": "1.1.6",
+    "@zendesk/help-center-wysiwyg": "2.0.1",
     "@zendeskgarden/container-grid": "^3.0.21",
     "@zendeskgarden/container-utilities": "^2.0.5",
     "@zendeskgarden/react-accordions": "9.16.1",
