@@ -1,13 +1,17 @@
 const fs = require('fs');
 const path = require('path');
+const { REQUIRED_ENV, missingEnv, createTokenProvider } = require('./zendeskAuth');
 
 // Validate required environment variables
-if (!process.env['ZENDESK_SUBDOMAIN'] || !process.env['ZENDESK_EMAIL'] || !process.env['ZENDESK_TOKEN'] || !process.env['BRAND_ID']) {
-    console.error('Missing required environment variables: ZENDESK_SUBDOMAIN, ZENDESK_EMAIL, ZENDESK_TOKEN, BRAND_ID');
+const missing = [...missingEnv(), ...(process.env['BRAND_ID'] ? [] : ['BRAND_ID'])];
+if (missing.length) {
+    console.error(`Missing required environment variables: ${missing.join(', ')} (need ${[...REQUIRED_ENV, 'BRAND_ID'].join(', ')})`);
     process.exit(1);
 }
 
-const authValue = Buffer.from(`${process.env['ZENDESK_EMAIL']}/token:${process.env['ZENDESK_TOKEN']}`).toString('base64');
+// themes:* for listing, updating, importing, publishing and deleting themes;
+// brands:read for the post-deploy read-back of the brand's Help Center host.
+const getToken = createTokenProvider(['themes:read', 'themes:write', 'brands:read']);
 const baseURL = `https://${process.env['ZENDESK_SUBDOMAIN']}.zendesk.com/api/v2`;
 const brandId = process.env['BRAND_ID'];
 const filePath = path.join(__dirname, 'theme.zip');
@@ -15,11 +19,12 @@ const MAX_WAIT_TIME = 5 * 60 * 1000;
 
 async function zendeskFetch(endpoint, options = {}) {
     const url = `${baseURL}${endpoint}`;
+    const token = await getToken();
     const response = await fetch(url, {
         ...options,
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Basic ${authValue}`,
+            'Authorization': `Bearer ${token}`,
             ...options.headers,
         },
     });
@@ -281,6 +286,78 @@ async function waitForJob(jobId, actionLabel) {
     return jobStatus;
 }
 
+// Values written below come from the Zendesk API. A newline in a
+// GITHUB_OUTPUT value would start a new `name=value` line and could set other
+// step outputs, so such values are refused rather than written.
+function setOutput(name, value) {
+    const str = String(value);
+    if (/[\r\n]/.test(str)) {
+        console.warn(`Not setting output ${name}: value contains a line break.`);
+        return;
+    }
+    if (process.env.GITHUB_OUTPUT) {
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${str}\n`);
+    }
+}
+
+// Make an API-supplied value safe to put in one cell of a markdown table:
+// one line, no column breaks, no stray HTML.
+function mdCell(value) {
+    return String(value)
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/[|<>]/g, c => `&#${c.charCodeAt(0)};`);
+}
+
+const HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
+
+// Read the deployed theme and its brand back from Zendesk so the run summary
+// (and the GitHub deployment record, via the theme_url output) says exactly
+// which environment and theme were changed. Non-fatal: the deploy itself has
+// already succeeded by the time this runs.
+async function reportDeployment(themeId) {
+    const environment = process.env.DEPLOY_ENVIRONMENT || '(unknown)';
+    setOutput('theme_id', themeId);
+
+    try {
+        const [{ theme }, { brand }] = await Promise.all([
+            zendeskFetch(`/guide/theming/themes/${themeId}`, { method: 'GET' }),
+            zendeskFetch(`/brands/${brandId}`, { method: 'GET' }),
+        ]);
+
+        const hcHost = brand.host_mapping || `${brand.subdomain}.zendesk.com`;
+        let themeUrl = '(unavailable)';
+        if (HOSTNAME_RE.test(hcHost)) {
+            themeUrl = `https://${hcHost}/hc`;
+            setOutput('theme_url', themeUrl);
+        } else {
+            console.warn('Brand host is not a valid hostname; skipping theme_url output.');
+        }
+
+        const rows = [
+            ['Environment', environment],
+            ['Brand', `${brand.name} (${brandId})`],
+            ['Help Center', themeUrl],
+            ['Theme ID', theme.id],
+            ['Theme name', theme.name],
+            ['Theme version', theme.version],
+            ['Live', theme.live],
+            ['Updated at', theme.updated_at],
+        ];
+        const table = ['| | |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${mdCell(v)} |`)].join('\n');
+
+        console.log('::group::Deployed theme');
+        rows.forEach(([k, v]) => console.log(`${k}: ${v}`));
+        console.log('::endgroup::');
+        fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n\n## Deployed theme\n${table}`);
+    } catch (error) {
+        console.warn('Could not read back deployed theme:', error.message);
+        fs.appendFileSync(
+            process.env.GITHUB_STEP_SUMMARY,
+            `\n\n## Deployed theme\nEnvironment: ${mdCell(environment)}\nTheme ID: ${mdCell(themeId)}\n\n(Read-back failed: ${mdCell(error.message)})`
+        );
+    }
+}
+
 async function run() {
     try {
         const liveThemeId = await getLiveThemeId(brandId);
@@ -304,6 +381,8 @@ async function run() {
 
             console.log('Pruning old themes...');
             await pruneOldThemes(liveThemeId);
+
+            await reportDeployment(liveThemeId);
         } else {
             // No live theme yet for this brand (e.g. first-time setup) — fall back to
             // importing a brand-new theme and publishing it.
@@ -326,6 +405,8 @@ async function run() {
             console.log('Import completed. Publishing theme...');
             await publishTheme(themeId);
             console.log('Theme published.');
+
+            await reportDeployment(themeId);
         }
     } catch (error) {
         console.error('An error occurred:', error);
