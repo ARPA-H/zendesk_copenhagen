@@ -3,6 +3,7 @@
   "cph-theme-ticket-fields.attachments.drop-files-label": "Zet bestanden hier neer",
   "cph-theme-ticket-fields.attachments.error-separator": "; ",
   "cph-theme-ticket-fields.attachments.file": "Bestand: {{fileName}}, druk op Delete om te verwijderen",
+  "cph-theme-ticket-fields.attachments.file-removed": "{{fileName}} verwijderd",
   "cph-theme-ticket-fields.attachments.remove-file": "Bestand verwijderen",
   "cph-theme-ticket-fields.attachments.remove-file-aria-label": "Bestand {{fileName}} verwijderen",
   "cph-theme-ticket-fields.attachments.stop-upload": "Upload stoppen",
@@ -16,6 +17,7 @@
   "cph-theme-ticket-fields.lookup-field.loading-options": "Items laden...",
   "cph-theme-ticket-fields.lookup-field.no-matches-found": "Geen overeenkomsten gevonden",
   "cph-theme-ticket-fields.lookup-field.placeholder": "Zoek in {{label}}",
+  "cph-theme-ticket-fields.multi-lookup-field.max-reached": "U hebt de limiet van {{max}} waarden bereikt.",
   "cph-theme-ticket-fields.search-field.no-matches-found": "Geen overeenkomsten gevonden",
   "cph-theme-ticket-fields.search-field.placeholder": "Zoek in {{label}}",
   "cph-theme-ticket-fields.upload-failed-title": "Upload van {{fileName}} mislukt"

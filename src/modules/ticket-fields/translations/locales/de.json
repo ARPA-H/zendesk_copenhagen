@@ -3,6 +3,7 @@
   "cph-theme-ticket-fields.attachments.drop-files-label": "Dateien hier ablegen",
   "cph-theme-ticket-fields.attachments.error-separator": "; ",
   "cph-theme-ticket-fields.attachments.file": "Datei: {{fileName}}, zum Entfernen die Löschtaste drücken",
+  "cph-theme-ticket-fields.attachments.file-removed": "{{fileName}} entfernt",
   "cph-theme-ticket-fields.attachments.remove-file": "Datei entfernen",
   "cph-theme-ticket-fields.attachments.remove-file-aria-label": "Datei entfernen: {{fileName}}",
   "cph-theme-ticket-fields.attachments.stop-upload": "Upload anhalten",
@@ -16,6 +17,7 @@
   "cph-theme-ticket-fields.lookup-field.loading-options": "Elemente werden geladen...",
   "cph-theme-ticket-fields.lookup-field.no-matches-found": "Keine Übereinstimmungen gefunden",
   "cph-theme-ticket-fields.lookup-field.placeholder": "Suche {{label}}",
+  "cph-theme-ticket-fields.multi-lookup-field.max-reached": "Sie haben den Höchstwert von {{max}} Werten erreicht.",
   "cph-theme-ticket-fields.search-field.no-matches-found": "Keine Übereinstimmungen gefunden",
   "cph-theme-ticket-fields.search-field.placeholder": "{{label}} suchen",
   "cph-theme-ticket-fields.upload-failed-title": "Fehler beim Hochladen von {{fileName}}"

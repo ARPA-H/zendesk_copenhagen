@@ -3,6 +3,7 @@
   "cph-theme-ticket-fields.attachments.drop-files-label": "फाइलों को यहां छोड़ें",
   "cph-theme-ticket-fields.attachments.error-separator": "; ",
   "cph-theme-ticket-fields.attachments.file": "फ़ाइल: {{fileName}}, हटाने के लिए डिलीट दबाएँ",
+  "cph-theme-ticket-fields.attachments.file-removed": "{{fileName}} को हटाया गया",
   "cph-theme-ticket-fields.attachments.remove-file": "फ़ाइल हटाएँ",
   "cph-theme-ticket-fields.attachments.remove-file-aria-label": "फ़ाइल हटाएँ: {{fileName}}",
   "cph-theme-ticket-fields.attachments.stop-upload": "अपलोड बंद करें",
@@ -16,6 +17,7 @@
   "cph-theme-ticket-fields.lookup-field.loading-options": "आइटम लोड हो रहे हैं...",
   "cph-theme-ticket-fields.lookup-field.no-matches-found": "कोई मिलान नहीं मिले",
   "cph-theme-ticket-fields.lookup-field.placeholder": "खोज {{label}}",
+  "cph-theme-ticket-fields.multi-lookup-field.max-reached": "आप {{max}} मानों की सीमा तक पहुँच चुके हैं।",
   "cph-theme-ticket-fields.search-field.no-matches-found": "कोई मिलान नहीं मिले",
   "cph-theme-ticket-fields.search-field.placeholder": "{{label}} खोजें",
   "cph-theme-ticket-fields.upload-failed-title": "{{fileName}} को अपलोड करना विफ़ल रहा"

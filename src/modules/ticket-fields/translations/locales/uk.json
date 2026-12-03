@@ -3,6 +3,7 @@
   "cph-theme-ticket-fields.attachments.drop-files-label": "Перетягніть файли сюди",
   "cph-theme-ticket-fields.attachments.error-separator": "; ",
   "cph-theme-ticket-fields.attachments.file": "Файл: {{fileName}}, натисніть «Видалити» для вилучення",
+  "cph-theme-ticket-fields.attachments.file-removed": "{{fileName}} видалено",
   "cph-theme-ticket-fields.attachments.remove-file": "Видалити файл",
   "cph-theme-ticket-fields.attachments.remove-file-aria-label": "Видалити файл: {{fileName}}",
   "cph-theme-ticket-fields.attachments.stop-upload": "Зупинити передавання",
@@ -16,6 +17,7 @@
   "cph-theme-ticket-fields.lookup-field.loading-options": "Завантаження елементів...",
   "cph-theme-ticket-fields.lookup-field.no-matches-found": "Збігів не знайдено",
   "cph-theme-ticket-fields.lookup-field.placeholder": "Пошук {{label}}",
+  "cph-theme-ticket-fields.multi-lookup-field.max-reached": "Ви досягли обмеження значень: {{max}}.",
   "cph-theme-ticket-fields.search-field.no-matches-found": "Немає збігів",
   "cph-theme-ticket-fields.search-field.placeholder": "Пошук у розділі {{label}}",
   "cph-theme-ticket-fields.upload-failed-title": "Не вдалося передати {{fileName}}"

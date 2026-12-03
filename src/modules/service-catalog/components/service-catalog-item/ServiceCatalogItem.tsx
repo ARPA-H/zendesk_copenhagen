@@ -3,16 +3,17 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useItemFormFields } from "../../hooks/useItemFormFields";
 import { ItemRequestForm } from "./ItemRequestForm";
-import type { UserOption } from "../../data-types/UserOption";
+import type { UserOption } from "../../../ticket-fields/data-types/UserOption";
 import { CategorySelector } from "./CategorySelector";
 import { PreviewModeBanner } from "./PreviewModeBanner";
 import type { Organization } from "../../../ticket-fields/data-types/Organization";
 import { useServiceCatalogItem } from "../../hooks/useServiceCatalogItem";
 import { submitServiceItemRequest } from "./submitServiceItemRequest";
+import { focusFirstInvalidField } from "./focusFirstInvalidField";
 import type { ServiceRequestResponse } from "../../data-types/ServiceRequestResponse";
 import { addFlashNotification, notify } from "../../../shared";
-import { useTranslation } from "react-i18next";
 import { Anchor } from "@zendeskgarden/react-buttons";
+import { useTranslation } from "react-i18next";
 import type { TicketFieldObject } from "../../../ticket-fields/data-types/TicketFieldObject";
 import {
   AttachmentsInputName,
@@ -23,9 +24,7 @@ import {
   PREVIEW_MODE_QUERY_PARAM_VALUE,
 } from "../../constants";
 import type { Attachment } from "../../../ticket-fields/data-types/AttachmentsField";
-import { useAttachmentsOption } from "../../hooks/useAttachmentsOption";
 import { useValidateServiceItemForm } from "../../hooks/useValidateServiceItemForm";
-import type { AttachmentsError } from "../../data-types/Attachments";
 
 const Container = styled.div`
   display: flex;
@@ -45,8 +44,9 @@ const isAssetField = (field: TicketFieldObject) =>
   field.relationship_target_type === ASSET_KEY;
 
 export interface ServiceCatalogItemProps {
-  serviceCatalogItemId: number;
+  serviceCatalogItemId: string;
   baseLocale: string;
+  locale: string;
   hasAtMentions: boolean;
   userRole: string;
   userId: number;
@@ -64,6 +64,7 @@ function getCategoryIdFromUrl(): string | null {
 export function ServiceCatalogItem({
   serviceCatalogItemId,
   baseLocale,
+  locale,
   hasAtMentions,
   userRole,
   organizations,
@@ -121,21 +122,16 @@ export function ServiceCatalogItem({
     );
   }, []);
 
-  const attachmentsOptionId =
-    serviceCatalogItem?.custom_object_fields?.["standard::attachment_option"];
+  const attachmentOption = serviceCatalogItem?.attachment_option;
 
   const requestOnBehalfEnabled = serviceCatalogItem?.is_request_on_behalf;
+  const requesterUserId = selectedUser ? Number(selectedUser.id) : userId;
 
-  const {
-    attachmentsOption,
-    errorAttachmentsOption,
-    isLoadingAttachmentsOption,
-  } = useAttachmentsOption(attachmentsOptionId);
+  const { validate } = useValidateServiceItemForm(attachmentOption);
 
-  const { validate } = useValidateServiceItemForm(attachmentsOption);
-
-  const [attachmentsRequiredError, setAttachmentsRequiredError] =
-    useState<AttachmentsError>(null);
+  const [attachmentsRequiredError, setAttachmentsRequiredError] = useState<
+    string | null
+  >(null);
   const [assetTypeError, setAssetTypeError] = useState<string | null>(null);
   const [assetError, setAssetError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -157,10 +153,7 @@ export function ServiceCatalogItem({
   const hasResolvedCategory = !hasCategories || !!selectedCategoryId;
 
   const isFormInitializing =
-    !serviceCatalogItem ||
-    isRequestFieldsLoading ||
-    isLoadingAttachmentsOption ||
-    !hasResolvedCategory;
+    !serviceCatalogItem || isRequestFieldsLoading || !hasResolvedCategory;
 
   const hasPreviewQueryParam =
     typeof window !== "undefined" &&
@@ -239,10 +232,6 @@ export function ServiceCatalogItem({
     throw errorFetchingItem;
   }
 
-  if (errorAttachmentsOption) {
-    throw errorAttachmentsOption;
-  }
-
   function parseAttachments(formData: FormData): Attachment[] {
     return formData
       .getAll(AttachmentsInputName)
@@ -312,10 +301,6 @@ export function ServiceCatalogItem({
         !requestFields.some((field) => field.id === errorField.field_id)
     );
 
-    const unmappableErrors = invalidFieldErrors.filter(
-      (errorField) => errorField.field_id == null
-    );
-
     if (staleFieldErrors.length > 0) {
       notifySubmitError(
         <>
@@ -333,29 +318,30 @@ export function ServiceCatalogItem({
           </StyledNotificationLink>
         </>
       );
-    } else if (unmappableErrors.length > 0) {
-      notifySubmitError(
-        <>
-          {unmappableErrors.map((errorField, index) => (
-            <div key={index}>{errorField.description}</div>
-          ))}
-        </>
-      );
     } else if (invalidFieldErrors.length > 0) {
-      notifySubmitError();
+      notifySubmitError(
+        t(
+          "service-catalog.item.service-request-form-errors-message",
+          "Check the form for errors and try again."
+        )
+      );
     }
 
     // setRequestFields is backed by the full (not just visible) field list,
     // so we must merge via a functional update rather than replacing it with
     // a mapped copy of `requestFields` (the visible subset) — otherwise any
     // field currently hidden by an end-user condition would be dropped.
-    setRequestFields((prevFields) =>
-      prevFields.map((field) => {
-        const errorField = invalidFieldErrors.find(
-          (errorField) => errorField.field_id === field.id
-        );
-        return { ...field, error: errorField?.description || null };
-      })
+    // Committed at once (flushSync) so the errors are on screen when the
+    // caller hands focus to the first of them.
+    flushSync(() =>
+      setRequestFields((prevFields) =>
+        prevFields.map((field) => {
+          const errorField = invalidFieldErrors.find(
+            (errorField) => errorField.field_id === field.id
+          );
+          return { ...field, error: errorField?.description || null };
+        })
+      )
     );
   }
 
@@ -414,6 +400,9 @@ export function ServiceCatalogItem({
 
     if (validateForm(requestFieldsWithFormData, attachments)) {
       flushSync(() => setIsSubmitting(false));
+      // The errors are on screen now. Without this a keyboard user stays on the
+      // Submit button and has to hunt for the field that failed.
+      focusFirstInvalidField(form);
       return;
     }
 
@@ -469,6 +458,14 @@ export function ServiceCatalogItem({
       }
 
       await handleSubmitError(response);
+      if (response?.status === 422) {
+        // The server's field errors are on screen now (handleValidationErrors
+        // commits them), so hand focus to the first, as for the client-side
+        // check above. Without it focus is left on the body: the Submit
+        // button was disabled for the attempt.
+        flushSync(() => setIsSubmitting(false));
+        focusFirstInvalidField(form);
+      }
     } catch {
       // caught by handleSubmitError in most cases, this handles unexpected errors
     }
@@ -506,12 +503,12 @@ export function ServiceCatalogItem({
         <ItemRequestForm
           requestFields={requestFields}
           isRequestFieldsLoading={isRequestFieldsLoading}
-          isLoadingAttachmentsOption={isLoadingAttachmentsOption}
           serviceCatalogItem={serviceCatalogItem}
           baseLocale={baseLocale}
+          locale={locale}
           hasAtMentions={hasAtMentions}
           userRole={userRole}
-          userId={userId}
+          requesterId={requesterUserId}
           requestOnBehalfEnabled={requestOnBehalfEnabled}
           userName={userName}
           selectedUser={selectedUser}
@@ -520,7 +517,7 @@ export function ServiceCatalogItem({
           defaultOrganizationId={defaultOrganizationId}
           handleChange={handleFieldChange}
           onSubmit={handleRequestSubmit}
-          attachmentsOption={attachmentsOption}
+          attachmentsOption={attachmentOption}
           attachmentsRequiredError={attachmentsRequiredError}
           setAttachmentsRequiredError={setAttachmentsRequiredError}
           assetTypeError={assetTypeError}

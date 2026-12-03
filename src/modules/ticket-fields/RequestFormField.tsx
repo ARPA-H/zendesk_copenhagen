@@ -7,6 +7,7 @@ import { Input } from "./fields/Input";
 import type { LookupFieldProps } from "./fields/LookupField";
 import { LookupField } from "./fields/LookupField";
 import { MultiLookupField } from "./fields/MultiLookupField";
+import { isUserLookupField, UserLookupField } from "./fields/UserLookupField";
 import { MultiSelect } from "./fields/MultiSelect";
 import { Tagger } from "./fields/Tagger";
 import { TextArea } from "./fields/textarea/TextArea";
@@ -14,9 +15,10 @@ import { TextArea } from "./fields/textarea/TextArea";
 interface RequestFormFieldProps {
   field: TicketFieldObject;
   baseLocale: string;
+  locale: string;
   hasAtMentions: boolean;
   userRole: string;
-  userId: number;
+  userId: number | null;
   defaultOrganizationId: string | null;
   organizationField?: TicketFieldObject | null;
   brandId: number;
@@ -34,6 +36,7 @@ interface RequestFormFieldProps {
 export const RequestFormField = ({
   field,
   baseLocale,
+  locale,
   hasAtMentions,
   userRole,
   userId,
@@ -73,6 +76,7 @@ export const RequestFormField = ({
           field={field}
           hasWysiwyg={false}
           baseLocale={baseLocale}
+          locale={locale}
           hasAtMentions={hasAtMentions}
           userRole={userRole}
           brandId={brandId}
@@ -134,6 +138,15 @@ export const RequestFormField = ({
       );
 
     case "lookup":
+      if (isUserLookupField(field)) {
+        return (
+          <UserLookupField
+            key={field.name}
+            field={field}
+            onChange={(value) => handleChange(field, value)}
+          />
+        );
+      }
       return (
         <LookupField
           key={field.name}

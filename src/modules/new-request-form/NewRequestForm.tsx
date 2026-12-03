@@ -33,7 +33,7 @@ export interface NewRequestFormProps {
   baseLocale: string;
   hasAtMentions: boolean;
   userRole: string;
-  userId: number;
+  userId: number | null;
   brandId: number;
   showSuggestedArticles: boolean;
   organizations: Array<Organization>;
@@ -235,6 +235,7 @@ export function NewRequestForm({
                   field={field}
                   hasWysiwyg={wysiwyg}
                   baseLocale={baseLocale}
+                  locale={locale}
                   hasAtMentions={hasAtMentions}
                   userRole={userRole}
                   brandId={brandId}
@@ -253,6 +254,7 @@ export function NewRequestForm({
                 key={field.name}
                 field={field}
                 baseLocale={baseLocale}
+                locale={locale}
                 hasAtMentions={hasAtMentions}
                 userRole={userRole}
                 userId={userId}
