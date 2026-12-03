@@ -281,6 +281,55 @@ async function waitForJob(jobId, actionLabel) {
     return jobStatus;
 }
 
+function setOutput(name, value) {
+    if (process.env.GITHUB_OUTPUT) {
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
+    }
+}
+
+// Read the deployed theme and its brand back from Zendesk so the run summary
+// (and the GitHub deployment record, via the theme_url output) says exactly
+// which environment and theme were changed. Non-fatal: the deploy itself has
+// already succeeded by the time this runs.
+async function reportDeployment(themeId) {
+    const environment = process.env.DEPLOY_ENVIRONMENT || '(unknown)';
+    setOutput('theme_id', themeId);
+
+    try {
+        const [{ theme }, { brand }] = await Promise.all([
+            zendeskFetch(`/guide/theming/themes/${themeId}`, { method: 'GET' }),
+            zendeskFetch(`/brands/${brandId}`, { method: 'GET' }),
+        ]);
+
+        const hcHost = brand.host_mapping || `${brand.subdomain}.zendesk.com`;
+        const themeUrl = `https://${hcHost}/hc`;
+        setOutput('theme_url', themeUrl);
+
+        const rows = [
+            ['Environment', environment],
+            ['Brand', `${brand.name} (\`${brandId}\`)`],
+            ['Help Center', themeUrl],
+            ['Theme ID', `\`${theme.id}\``],
+            ['Theme name', theme.name],
+            ['Theme version', theme.version],
+            ['Live', String(theme.live)],
+            ['Updated at', theme.updated_at],
+        ];
+        const table = ['| | |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${v} |`)].join('\n');
+
+        console.log('::group::Deployed theme');
+        rows.forEach(([k, v]) => console.log(`${k}: ${v}`));
+        console.log('::endgroup::');
+        fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n\n## Deployed theme\n${table}`);
+    } catch (error) {
+        console.warn('Could not read back deployed theme:', error.message);
+        fs.appendFileSync(
+            process.env.GITHUB_STEP_SUMMARY,
+            `\n\n## Deployed theme\nEnvironment: ${environment}\nTheme ID: \`${themeId}\`\n\n(Read-back failed: ${error.message})`
+        );
+    }
+}
+
 async function run() {
     try {
         const liveThemeId = await getLiveThemeId(brandId);
@@ -304,6 +353,8 @@ async function run() {
 
             console.log('Pruning old themes...');
             await pruneOldThemes(liveThemeId);
+
+            await reportDeployment(liveThemeId);
         } else {
             // No live theme yet for this brand (e.g. first-time setup) — fall back to
             // importing a brand-new theme and publishing it.
@@ -326,6 +377,8 @@ async function run() {
             console.log('Import completed. Publishing theme...');
             await publishTheme(themeId);
             console.log('Theme published.');
+
+            await reportDeployment(themeId);
         }
     } catch (error) {
         console.error('An error occurred:', error);

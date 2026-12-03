@@ -37,18 +37,30 @@ jobs:
     # THAT ref instead - the guard can't stop a modified copy of itself. The
     # `environment:` binding below is the real boundary: GitHub enforces an
     # environment's deployment-branch policy and required reviewers
-    # server-side, independent of what this YAML says. That only holds once
-    # the `production`/`sandbox` environments are configured in Settings ->
-    # Environments (branch restriction to main/sandbox, required reviewers)
-    # and the Zendesk secrets below are moved into them - a repo-admin action
-    # this file can't perform on its own.
+    # server-side, independent of what this YAML says. The Zendesk secrets
+    # are read from the bound environment (same names in production and
+    # sandbox); see the header of update.yml.
     if: >-
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/sandbox') &&
       (github.event.inputs.branchName == 'main' || github.event.inputs.branchName == 'sandbox')
     environment:
-      name: ${{ github.event.inputs.branchName == 'sandbox' && 'sandbox' || 'production' }}
+      name: ${{ github.event.inputs.branchName == 'main' && 'production' || 'sandbox' }}
     runs-on: ubuntu-latest
+    env:
+      DEPLOY_ENVIRONMENT: ${{ github.event.inputs.branchName == 'main' && 'production' || 'sandbox' }}
     steps:
+      # See update.yml: refuse to deploy unless the GitHub environment is set
+      # up, so the Zendesk values below can't be repo-level fallbacks.
+      - name: Verify environment configuration
+        env:
+          CONFIGURED_ENVIRONMENT: ${{ vars.DEPLOY_ENVIRONMENT }}
+        run: |
+          if [ "${CONFIGURED_ENVIRONMENT}" != "${DEPLOY_ENVIRONMENT}" ]; then
+            echo "::error::GitHub environment '${DEPLOY_ENVIRONMENT}' is not configured: expected variable DEPLOY_ENVIRONMENT='${DEPLOY_ENVIRONMENT}' on the environment, got '${CONFIGURED_ENVIRONMENT}'."
+            exit 1
+          fi
+          echo "Deploying to GitHub environment: ${DEPLOY_ENVIRONMENT}"
+
       - name: Check out repository
         uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
@@ -89,9 +101,9 @@ jobs:
         run: node ./.github/workflows/scripts/importTheme.js ./.github/workflows/scripts/theme.zip
         env:
           BRAND_ID: ${{ github.event.inputs.brandId }}
-          ZENDESK_SUBDOMAIN: ${{ github.event.inputs.branchName == 'sandbox' && secrets.SANDBOX_DOMAIN || secrets.ZENDESK_SUBDOMAIN }}
+          ZENDESK_SUBDOMAIN: ${{ secrets.ZENDESK_SUBDOMAIN }}
           ZENDESK_EMAIL: ${{ secrets.ZENDESK_EMAIL }}
-          ZENDESK_TOKEN: ${{ github.event.inputs.branchName == 'sandbox' && secrets.SANDBOX_TOKEN || secrets.ZENDESK_TOKEN }}
+          ZENDESK_TOKEN: ${{ secrets.ZENDESK_TOKEN }}
 
       - name: Upload theme file
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

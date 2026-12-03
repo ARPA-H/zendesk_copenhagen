@@ -1,26 +1,24 @@
 name: Update theme
 
+# Deploys the theme to the Zendesk environment that matches the branch:
+#   main    -> GitHub environment "production"
+#   sandbox -> GitHub environment "sandbox"
+#
+# Each GitHub environment holds its own ZENDESK_SUBDOMAIN / ZENDESK_TOKEN
+# secrets and BRAND_ID / DEPLOY_ENVIRONMENT variables (same names in both), so
+# there is no per-branch secret selection in this file. Environment-level
+# values take precedence over repo-level values with the same name, and a
+# value missing from the environment falls back to the repo-level one. So the
+# production values must live ONLY in the "production" environment, never at
+# repo level, or a misconfigured sandbox environment would silently deploy
+# with production credentials.
+
 on:
   workflow_dispatch:
+  # Only `push`: merging a PR is a push to the base branch. A separate
+  # `pull_request: closed` trigger used to start a second, racing deploy for
+  # every merge.
   push:
-    branches:
-      - main
-      - sandbox
-    paths-ignore:
-      - '.github/**'
-      - '**.md'
-      - 'LICENSE'
-      - 'bin/**'
-      - '__mocks__/**'
-      - 'jest.config.mjs'
-      - 'jest.setup.js'
-      - 'src/**/*.test.ts'
-      - 'src/**/*.test.tsx'
-      - 'src/**/*.spec.ts'
-      - 'src/**/*.spec.tsx'
-  pull_request:
-    types:
-      - closed
     branches:
       - main
       - sandbox
@@ -41,37 +39,42 @@ permissions:
   contents: read
 
 concurrency:
-  group: update-theme-${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || github.ref_name }}
+  # Shared with import_theme.yml so the two never deploy to one environment at once.
+  group: update-theme-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   update_theme:
-    # SECURITY: fail closed for manual dispatches. workflow_dispatch has no
-    # branch restriction of its own, so a dispatch from an arbitrary ref would
-    # otherwise check out and run unreviewed code, while TARGET_BRANCH (from
-    # github.ref_name) still resolves to the production secrets below for any
-    # branch name other than 'sandbox'. Only allow it from the two reviewed
-    # deployment branches.
-    if: >-
-      github.event.pull_request.merged == true ||
-      github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/sandbox'))
-    # SECURITY (residual risk, not closable from this file alone): the `if`
-    # above is self-bypassable - it lives in the dispatched ref's own copy of
-    # this workflow, so a writer can dispatch a feature-branch copy with the
-    # guard removed and still reach the production secrets below. The real
-    # boundary is this `environment:` binding: GitHub enforces an
-    # environment's deployment-branch policy and required reviewers
-    # server-side, independent of the YAML being executed - but only once the
-    # `production`/`sandbox` environments are configured in Settings ->
-    # Environments (branch restriction, required reviewers) and the Zendesk
-    # secrets are moved into them, a repo-admin action this file can't do.
+    # Fail closed: only the two deployment branches ever deploy. A
+    # workflow_dispatch from any other ref is skipped, not sent to production.
+    #
+    # This `if` lives in the dispatched ref's own copy of the workflow, so a
+    # writer could dispatch a modified copy from a feature branch. The
+    # enforced boundary is the environment's deployment-branch policy
+    # (production <- main, sandbox <- sandbox), which GitHub checks
+    # server-side regardless of the YAML being run.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/sandbox'
     environment:
-      name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref || github.ref_name) == 'sandbox' && 'sandbox' || 'production' }}
+      name: ${{ github.ref_name == 'main' && 'production' || 'sandbox' }}
+      url: ${{ steps.deploy.outputs.theme_url }}
     runs-on: ubuntu-latest
     env:
-      TARGET_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || github.ref_name }}
+      DEPLOY_ENVIRONMENT: ${{ github.ref_name == 'main' && 'production' || 'sandbox' }}
     steps:
+      # DEPLOY_ENVIRONMENT is a variable defined on each GitHub environment
+      # (not at repo level) whose value is the environment's own name. If it
+      # doesn't match, the environment hasn't been set up, and the Zendesk
+      # values below would be repo-level fallbacks, so refuse to deploy.
+      - name: Verify environment configuration
+        env:
+          CONFIGURED_ENVIRONMENT: ${{ vars.DEPLOY_ENVIRONMENT }}
+        run: |
+          if [ "${CONFIGURED_ENVIRONMENT}" != "${DEPLOY_ENVIRONMENT}" ]; then
+            echo "::error::GitHub environment '${DEPLOY_ENVIRONMENT}' is not configured: expected variable DEPLOY_ENVIRONMENT='${DEPLOY_ENVIRONMENT}' on the environment, got '${CONFIGURED_ENVIRONMENT}'."
+            exit 1
+          fi
+          echo "Deploying to GitHub environment: ${DEPLOY_ENVIRONMENT}"
+
       - name: Check out repository
         uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
 
@@ -92,18 +95,15 @@ jobs:
       - name: Set theme version name
         run: |
           VERSION=$(node -p "require('./manifest.json').version.split('.').slice(0,2).join('.')")
-          BRANCH="${TARGET_BRANCH}"
           RUN_NUMBER="${{ github.run_number }}"
-          THEME_NAME="ARPA-H Theme ${VERSION}.${RUN_NUMBER} (${BRANCH})"
+          THEME_NAME="ARPA-H Theme ${VERSION}.${RUN_NUMBER} (${DEPLOY_ENVIRONMENT})"
           echo "Setting theme name to: ${THEME_NAME}"
           # The Theme Update Job rejects uploads whose manifest "version" isn't strictly
           # higher than the currently live theme's version, so bump the patch component
           # with the ever-increasing run number. This is build-only (not committed back
           # to git) — the real semantic version is still managed by semantic-release.
-          # SECURITY: THEME_NAME embeds the branch name (attacker-influenced on
-          # workflow_dispatch), so it is passed to node via the environment and
-          # read with process.env instead of being shell-interpolated into the
-          # inline script, which allowed JS injection via a crafted branch name.
+          # Values are passed through the environment rather than interpolated into
+          # the inline script, so nothing in them can inject JS.
           THEME_NAME="${THEME_NAME}" THEME_VERSION="${VERSION}.${RUN_NUMBER}" node -e '
             const fs = require("fs");
             const m = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
@@ -118,12 +118,13 @@ jobs:
           mv theme.zip ./.github/workflows/scripts/
 
       - name: Run updateTheme.js
+        id: deploy
         run: node ./.github/workflows/scripts/updateTheme.js
         env:
-          ZENDESK_SUBDOMAIN: ${{ (env.TARGET_BRANCH == 'sandbox') && secrets.SANDBOX_DOMAIN || secrets.ZENDESK_SUBDOMAIN }}
+          ZENDESK_SUBDOMAIN: ${{ secrets.ZENDESK_SUBDOMAIN }}
           ZENDESK_EMAIL: ${{ secrets.ZENDESK_EMAIL }}
-          ZENDESK_TOKEN: ${{ (env.TARGET_BRANCH == 'sandbox') && secrets.SANDBOX_TOKEN || secrets.ZENDESK_TOKEN }}
-          BRAND_ID: ${{ (env.TARGET_BRANCH == 'sandbox') && vars.SANDBOX_BRAND_ID || vars.BRAND_ID }}
+          ZENDESK_TOKEN: ${{ secrets.ZENDESK_TOKEN }}
+          BRAND_ID: ${{ vars.BRAND_ID }}
 
       - name: Upload theme file
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
