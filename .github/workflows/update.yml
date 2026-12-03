@@ -4,9 +4,12 @@ name: Update theme
 #   main    -> GitHub environment "production"
 #   sandbox -> GitHub environment "sandbox"
 #
-# Each GitHub environment holds its own ZENDESK_TOKEN secret and
-# ZENDESK_SUBDOMAIN / BRAND_ID / DEPLOY_ENVIRONMENT variables (same names in
-# both), so there is no per-branch secret selection in this file.
+# Each GitHub environment holds its own ZENDESK_OAUTH_CLIENT_SECRET secret and
+# ZENDESK_SUBDOMAIN / ZENDESK_OAUTH_CLIENT_ID / BRAND_ID / DEPLOY_ENVIRONMENT
+# variables (same names in both), so there is no per-branch secret selection
+# in this file. The scripts exchange the OAuth client credentials for a
+# short-lived token scoped to themes (and brands:read); see
+# scripts/zendeskAuth.js.
 # ZENDESK_SUBDOMAIN is a variable, not a secret: it is public (it's in every
 # Help Center URL), and GitHub refuses a deployment URL that contains a masked
 # secret, which would drop the link to the Help Center. Environment-level
@@ -125,8 +128,8 @@ jobs:
         run: node ./.github/workflows/scripts/updateTheme.js
         env:
           ZENDESK_SUBDOMAIN: ${{ vars.ZENDESK_SUBDOMAIN }}
-          ZENDESK_EMAIL: ${{ secrets.ZENDESK_EMAIL }}
-          ZENDESK_TOKEN: ${{ secrets.ZENDESK_TOKEN }}
+          ZENDESK_OAUTH_CLIENT_ID: ${{ vars.ZENDESK_OAUTH_CLIENT_ID }}
+          ZENDESK_OAUTH_CLIENT_SECRET: ${{ secrets.ZENDESK_OAUTH_CLIENT_SECRET }}
           BRAND_ID: ${{ vars.BRAND_ID }}
 
       - name: Upload theme file

@@ -102,8 +102,8 @@ jobs:
         env:
           BRAND_ID: ${{ github.event.inputs.brandId }}
           ZENDESK_SUBDOMAIN: ${{ vars.ZENDESK_SUBDOMAIN }}
-          ZENDESK_EMAIL: ${{ secrets.ZENDESK_EMAIL }}
-          ZENDESK_TOKEN: ${{ secrets.ZENDESK_TOKEN }}
+          ZENDESK_OAUTH_CLIENT_ID: ${{ vars.ZENDESK_OAUTH_CLIENT_ID }}
+          ZENDESK_OAUTH_CLIENT_SECRET: ${{ secrets.ZENDESK_OAUTH_CLIENT_SECRET }}
 
       - name: Upload theme file
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
