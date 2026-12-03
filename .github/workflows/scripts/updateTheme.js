@@ -281,11 +281,29 @@ async function waitForJob(jobId, actionLabel) {
     return jobStatus;
 }
 
+// Values written below come from the Zendesk API. A newline in a
+// GITHUB_OUTPUT value would start a new `name=value` line and could set other
+// step outputs, so such values are refused rather than written.
 function setOutput(name, value) {
+    const str = String(value);
+    if (/[\r\n]/.test(str)) {
+        console.warn(`Not setting output ${name}: value contains a line break.`);
+        return;
+    }
     if (process.env.GITHUB_OUTPUT) {
-        fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${str}\n`);
     }
 }
+
+// Make an API-supplied value safe to put in one cell of a markdown table:
+// one line, no column breaks, no stray HTML.
+function mdCell(value) {
+    return String(value)
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/[|<>]/g, c => `&#${c.charCodeAt(0)};`);
+}
+
+const HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
 
 // Read the deployed theme and its brand back from Zendesk so the run summary
 // (and the GitHub deployment record, via the theme_url output) says exactly
@@ -302,20 +320,25 @@ async function reportDeployment(themeId) {
         ]);
 
         const hcHost = brand.host_mapping || `${brand.subdomain}.zendesk.com`;
-        const themeUrl = `https://${hcHost}/hc`;
-        setOutput('theme_url', themeUrl);
+        let themeUrl = '(unavailable)';
+        if (HOSTNAME_RE.test(hcHost)) {
+            themeUrl = `https://${hcHost}/hc`;
+            setOutput('theme_url', themeUrl);
+        } else {
+            console.warn('Brand host is not a valid hostname; skipping theme_url output.');
+        }
 
         const rows = [
             ['Environment', environment],
-            ['Brand', `${brand.name} (\`${brandId}\`)`],
+            ['Brand', `${brand.name} (${brandId})`],
             ['Help Center', themeUrl],
-            ['Theme ID', `\`${theme.id}\``],
+            ['Theme ID', theme.id],
             ['Theme name', theme.name],
             ['Theme version', theme.version],
-            ['Live', String(theme.live)],
+            ['Live', theme.live],
             ['Updated at', theme.updated_at],
         ];
-        const table = ['| | |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${v} |`)].join('\n');
+        const table = ['| | |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${mdCell(v)} |`)].join('\n');
 
         console.log('::group::Deployed theme');
         rows.forEach(([k, v]) => console.log(`${k}: ${v}`));
@@ -325,7 +348,7 @@ async function reportDeployment(themeId) {
         console.warn('Could not read back deployed theme:', error.message);
         fs.appendFileSync(
             process.env.GITHUB_STEP_SUMMARY,
-            `\n\n## Deployed theme\nEnvironment: ${environment}\nTheme ID: \`${themeId}\`\n\n(Read-back failed: ${error.message})`
+            `\n\n## Deployed theme\nEnvironment: ${mdCell(environment)}\nTheme ID: ${mdCell(themeId)}\n\n(Read-back failed: ${mdCell(error.message)})`
         );
     }
 }

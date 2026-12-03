@@ -4,9 +4,12 @@ name: Update theme
 #   main    -> GitHub environment "production"
 #   sandbox -> GitHub environment "sandbox"
 #
-# Each GitHub environment holds its own ZENDESK_SUBDOMAIN / ZENDESK_TOKEN
-# secrets and BRAND_ID / DEPLOY_ENVIRONMENT variables (same names in both), so
-# there is no per-branch secret selection in this file. Environment-level
+# Each GitHub environment holds its own ZENDESK_TOKEN secret and
+# ZENDESK_SUBDOMAIN / BRAND_ID / DEPLOY_ENVIRONMENT variables (same names in
+# both), so there is no per-branch secret selection in this file.
+# ZENDESK_SUBDOMAIN is a variable, not a secret: it is public (it's in every
+# Help Center URL), and GitHub refuses a deployment URL that contains a masked
+# secret, which would drop the link to the Help Center. Environment-level
 # values take precedence over repo-level values with the same name, and a
 # value missing from the environment falls back to the repo-level one. So the
 # production values must live ONLY in the "production" environment, never at
@@ -121,7 +124,7 @@ jobs:
         id: deploy
         run: node ./.github/workflows/scripts/updateTheme.js
         env:
-          ZENDESK_SUBDOMAIN: ${{ secrets.ZENDESK_SUBDOMAIN }}
+          ZENDESK_SUBDOMAIN: ${{ vars.ZENDESK_SUBDOMAIN }}
           ZENDESK_EMAIL: ${{ secrets.ZENDESK_EMAIL }}
           ZENDESK_TOKEN: ${{ secrets.ZENDESK_TOKEN }}
           BRAND_ID: ${{ vars.BRAND_ID }}

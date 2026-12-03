@@ -101,7 +101,7 @@ jobs:
         run: node ./.github/workflows/scripts/importTheme.js ./.github/workflows/scripts/theme.zip
         env:
           BRAND_ID: ${{ github.event.inputs.brandId }}
-          ZENDESK_SUBDOMAIN: ${{ secrets.ZENDESK_SUBDOMAIN }}
+          ZENDESK_SUBDOMAIN: ${{ vars.ZENDESK_SUBDOMAIN }}
           ZENDESK_EMAIL: ${{ secrets.ZENDESK_EMAIL }}
           ZENDESK_TOKEN: ${{ secrets.ZENDESK_TOKEN }}
 
