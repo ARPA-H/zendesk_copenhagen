@@ -153,5 +153,10 @@
     "repo": "ARPA-H/astronaut",
     "prefix": ".github/skills",
     "branch": "main"
+  },
+  {
+    "repo": "ARPA-H/sentinel-connectors-canva",
+    "prefix": ".github/skills",
+    "branch": "main"
   }
 ]
