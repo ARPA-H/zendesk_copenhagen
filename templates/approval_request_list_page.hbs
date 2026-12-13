@@ -5,6 +5,7 @@
   </div>
 </div>
 
+<link rel="modulepreload" href="{{asset 'shared-bundle.js'}}">
 <script type="module">
   import { renderApprovalRequestList } from "approval-requests"; 
 
@@ -13,6 +14,7 @@
   const container = document.getElementById("approval-request-list");
 
   const props = {
+    locale: {{json help_center.locale}},
     baseLocale: {{json help_center.base_locale}},
   }
 

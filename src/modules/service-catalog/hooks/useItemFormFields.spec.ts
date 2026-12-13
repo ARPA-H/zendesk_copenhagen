@@ -4,19 +4,14 @@ import { useItemFormFields } from "./useItemFormFields";
 
 describe("useItemFormFields", () => {
   const serviceCatalogItem: ServiceCatalogItem = {
-    id: 1,
+    id: "item-1",
     name: "Test Item",
     description: "Test Description",
-    form_id: 1,
+    form_id: "form-1",
     thumbnail_url: "",
     categories: [],
     is_request_on_behalf: false,
     published_at: "2025-01-01T00:00:00Z",
-    custom_object_fields: {
-      "standard::asset_option": "",
-      "standard::asset_type_option": "",
-      "standard::attachment_option": "",
-    },
   };
 
   const textField = {
@@ -100,7 +95,7 @@ describe("useItemFormFields", () => {
       return Promise.resolve({
         json: () =>
           Promise.resolve(
-            url.includes("/api/v2/ticket_forms/1")
+            url.includes("/api/v2/ticket_forms/form-1")
               ? formResponse
               : url.includes("/api/v2/ticket_fields?locale=en-us")
                 ? ticketFieldResponse
@@ -160,7 +155,7 @@ describe("useItemFormFields", () => {
     };
 
     (globalThis.fetch as jest.Mock) = jest.fn((url) => {
-      return url.includes("/api/v2/ticket_forms/1")
+      return url.includes("/api/v2/ticket_forms/form-1")
         ? Promise.resolve({
             json: () => Promise.resolve(formResponse),
             status: 200,
@@ -244,7 +239,7 @@ describe("useItemFormFields", () => {
     };
 
     (globalThis.fetch as jest.Mock) = jest.fn((url) => {
-      return url.includes("/api/v2/ticket_forms/1")
+      return url.includes("/api/v2/ticket_forms/form-1")
         ? Promise.resolve({
             json: () => Promise.resolve(formResponse),
             status: 200,
@@ -288,7 +283,7 @@ describe("useItemFormFields", () => {
     };
 
     (globalThis.fetch as jest.Mock) = jest.fn((url) => {
-      return url.includes("/api/v2/ticket_forms/1")
+      return url.includes("/api/v2/ticket_forms/form-1")
         ? Promise.resolve({
             json: () => Promise.resolve(formResponse),
             status: 200,
@@ -345,7 +340,7 @@ describe("useItemFormFields", () => {
     };
 
     (globalThis.fetch as jest.Mock) = jest.fn((url) => {
-      return url.includes("/api/v2/ticket_forms/1")
+      return url.includes("/api/v2/ticket_forms/form-1")
         ? Promise.resolve({
             json: () => Promise.resolve(formResponse),
             status: 200,
@@ -409,6 +404,42 @@ describe("useItemFormFields", () => {
     ]);
   });
 
+  it("keeps every update when handleChange is called several times in the same batch", async () => {
+    const secondTextField = { ...textField, id: 3 };
+    (globalThis.fetch as jest.Mock) = jest.fn((url: string) => {
+      const body = url.includes("/api/v2/ticket_forms/form-1")
+        ? { ticket_form: { id: 1, ticket_field_ids: [1, 2, 3], active: true } }
+        : url.includes("/api/v2/ticket_fields?locale=en-us")
+          ? { ticket_fields: [textField, secondTextField, lookupField] }
+          : null;
+      return body
+        ? Promise.resolve({
+            json: () => Promise.resolve(body),
+            status: 200,
+            ok: true,
+          })
+        : {};
+    });
+
+    const { result } = renderHook(() =>
+      useItemFormFields(serviceCatalogItem, baseLocale)
+    );
+    await waitFor(() => {
+      expect(result.current.requestFields.map((f) => f.id)).toEqual([1, 3]);
+    });
+
+    const [first, second] = result.current.requestFields;
+    act(() => {
+      result.current.handleChange(first, "one");
+      result.current.handleChange(second, "two");
+    });
+
+    expect(result.current.requestFields.map((f) => f.value)).toEqual([
+      "one",
+      "two",
+    ]);
+  });
+
   it("should clear a field's error once handleChange gives it a value", async () => {
     const formResponse = {
       ticket_form: {
@@ -423,7 +454,7 @@ describe("useItemFormFields", () => {
     };
 
     (globalThis.fetch as jest.Mock) = jest.fn((url) => {
-      return url.includes("/api/v2/ticket_forms/1")
+      return url.includes("/api/v2/ticket_forms/form-1")
         ? Promise.resolve({
             json: () => Promise.resolve(formResponse),
             status: 200,
@@ -484,7 +515,7 @@ describe("useItemFormFields", () => {
     };
 
     (globalThis.fetch as jest.Mock) = jest.fn((url) => {
-      return url.includes("/api/v2/ticket_forms/1")
+      return url.includes("/api/v2/ticket_forms/form-1")
         ? Promise.resolve({
             json: () => Promise.resolve(formResponse),
             status: 200,
@@ -539,7 +570,7 @@ describe("useItemFormFields", () => {
     };
 
     (globalThis.fetch as jest.Mock) = jest.fn((url) => {
-      return url.includes("/api/v2/ticket_forms/1")
+      return url.includes("/api/v2/ticket_forms/form-1")
         ? Promise.resolve({
             json: () => Promise.resolve(formResponse),
             status: 200,
@@ -659,7 +690,7 @@ describe("useItemFormFields", () => {
       return Promise.resolve({
         json: () =>
           Promise.resolve(
-            url.includes("/api/v2/ticket_forms/1")
+            url.includes("/api/v2/ticket_forms/form-1")
               ? formResponse
               : url.includes(`/api/v2/ticket_fields?locale=${baseLocale}`)
                 ? ticketFieldResponse
@@ -675,6 +706,62 @@ describe("useItemFormFields", () => {
     await waitFor(() => {
       const presentIds = result.current.requestFields.map((f) => f.id);
       expect(presentIds).toEqual([1, 6]);
+    });
+  });
+
+  it("renders a portal-editable zen:user lookup exactly once", async () => {
+    const userLookupField = {
+      id: 9,
+      type: "lookup",
+      description: "Colleague",
+      title_in_portal: "Find end users",
+      editable_in_portal: true,
+      required_in_portal: false,
+      relationship_target_type: "zen:user",
+      active: true,
+    };
+    const formResponse = {
+      ticket_form: {
+        id: 1,
+        ticket_field_ids: [1, 2, 9],
+        active: true,
+      },
+    };
+    const ticketFieldResponse = {
+      ticket_fields: [textField, lookupField, userLookupField],
+    };
+    (globalThis.fetch as jest.Mock) = jest.fn((url) => {
+      return Promise.resolve({
+        json: () =>
+          Promise.resolve(
+            url.includes("/api/v2/ticket_forms/form-1")
+              ? formResponse
+              : url.includes(`/api/v2/ticket_fields?locale=${baseLocale}`)
+                ? ticketFieldResponse
+                : {}
+          ),
+        status: 200,
+        ok: true,
+      });
+    });
+
+    const { result } = renderHook(() =>
+      useItemFormFields(serviceCatalogItem, baseLocale)
+    );
+    await waitFor(() => {
+      expect(result.current.requestFields.map((f) => f.id)).toEqual([1, 9]);
+    });
+    expect(result.current.requestFields.filter((f) => f.id === 9)).toHaveLength(
+      1
+    );
+    const renderedUserField = result.current.requestFields.find(
+      (f) => f.id === 9
+    );
+    expect(renderedUserField).toMatchObject({
+      name: "custom_fields_9",
+      label: "Find end users",
+      required: false,
+      relationship_target_type: "zen:user",
     });
   });
 
@@ -707,7 +794,7 @@ describe("useItemFormFields", () => {
       return Promise.resolve({
         json: () =>
           Promise.resolve(
-            url.includes("/api/v2/ticket_forms/1")
+            url.includes("/api/v2/ticket_forms/form-1")
               ? formResponse
               : url.includes(`/api/v2/ticket_fields?locale=${baseLocale}`)
                 ? ticketFieldResponse
@@ -735,10 +822,22 @@ describe("useItemFormFields", () => {
   it("sanitizes asset option descriptions before exposing request fields", async () => {
     const itemWithAssetOptions: ServiceCatalogItem = {
       ...serviceCatalogItem,
-      custom_object_fields: {
-        ...serviceCatalogItem.custom_object_fields,
-        "standard::asset_option": "asset-option-id",
-        "standard::asset_type_option": "asset-type-option-id",
+      asset_option: {
+        id: "asset-option-id",
+        name: "Asset",
+        description:
+          '<a href="javascript:alert(2)">Choose an asset</a><iframe src="https://example.com"></iframe>',
+        asset_filter_ids: ["asset-1"],
+        is_required: false,
+      },
+      asset_type_option: {
+        id: "asset-type-option-id",
+        name: "Asset type",
+        description:
+          '<strong>Choose a type</strong><img src=x onerror="alert(1)">',
+        asset_type_ids: ["type-1"],
+        is_required: false,
+        is_hidden: false,
       },
     };
     const assetTypeField = {
@@ -766,30 +865,8 @@ describe("useItemFormFields", () => {
 
     (globalThis.fetch as jest.Mock) = jest.fn((url: string) => {
       const responses: Record<string, unknown> = {
-        "/api/v2/ticket_forms/1": formResponse,
+        "/api/v2/ticket_forms/form-1": formResponse,
         "/api/v2/ticket_fields?locale=en-us": ticketFieldResponse,
-        "/api/v2/custom_objects/standard::service_catalog_asset_type_option/records/asset-type-option-id":
-          {
-            custom_object_record: {
-              name: "Asset type",
-              custom_object_fields: {
-                "standard::asset_type_ids": "type-1",
-                "standard::description":
-                  '<strong>Choose a type</strong><img src=x onerror="alert(1)">',
-              },
-            },
-          },
-        "/api/v2/custom_objects/standard::service_catalog_asset_option/records/asset-option-id":
-          {
-            custom_object_record: {
-              name: "Asset",
-              custom_object_fields: {
-                "standard::asset_filter_ids": "asset-1",
-                "standard::description":
-                  '<a href="javascript:alert(2)">Choose an asset</a><iframe src="https://example.com"></iframe>',
-              },
-            },
-          },
       };
 
       return Promise.resolve({
@@ -823,5 +900,77 @@ describe("useItemFormFields", () => {
     expect(renderedAssetField?.description).not.toContain("javascript:");
     expect(renderedAssetField?.description).not.toContain("<iframe");
     expect(renderedAssetField?.description).not.toContain("alert");
+  });
+
+  it("exposes the derived asset config for a hidden asset type", () => {
+    const itemWithHiddenAssetType: ServiceCatalogItem = {
+      ...serviceCatalogItem,
+      asset_option: {
+        id: "asset-option-id",
+        name: "Asset",
+        description: "Choose an asset",
+        asset_filter_ids: ["asset-1", "asset-2"],
+        is_required: true,
+      },
+      asset_type_option: {
+        id: "asset-type-option-id",
+        name: "Asset type",
+        description: "Choose a type",
+        asset_type_ids: ["type-1", "type-2"],
+        is_required: true,
+        is_hidden: true,
+      },
+    };
+
+    const formResponse = {
+      ticket_form: {
+        id: 1,
+        ticket_field_ids: [1, 2],
+        active: true,
+      },
+    };
+
+    const ticketFieldResponse = {
+      ticket_fields: [textField, lookupField],
+    };
+
+    (globalThis.fetch as jest.Mock) = jest.fn((url) => {
+      return Promise.resolve({
+        json: () =>
+          Promise.resolve(
+            url.includes("/api/v2/ticket_forms/form-1")
+              ? formResponse
+              : url.includes("/api/v2/ticket_fields?locale=en-us")
+                ? ticketFieldResponse
+                : {}
+          ),
+        status: 200,
+        ok: true,
+      });
+    });
+
+    const { result } = renderHook(() =>
+      useItemFormFields(itemWithHiddenAssetType, baseLocale)
+    );
+
+    expect(result.current.isAssetTypeHidden).toBe(true);
+    expect(result.current.assetTypeHiddenValue).toBe("type-1");
+    expect(result.current.assetTypeIds).toEqual(["type-1", "type-2"]);
+    expect(result.current.assetIds).toEqual(["asset-1", "asset-2"]);
+  });
+
+  it("exposes the derived asset config with empty defaults when the item has no options", () => {
+    (globalThis.fetch as jest.Mock) = jest.fn(() =>
+      Promise.resolve({ status: 500, ok: false })
+    );
+
+    const { result } = renderHook(() =>
+      useItemFormFields(serviceCatalogItem, baseLocale)
+    );
+
+    expect(result.current.isAssetTypeHidden).toBe(false);
+    expect(result.current.assetTypeHiddenValue).toBe("");
+    expect(result.current.assetTypeIds).toEqual([]);
+    expect(result.current.assetIds).toEqual([]);
   });
 });

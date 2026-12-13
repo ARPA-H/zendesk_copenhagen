@@ -4,6 +4,7 @@ import { MD, XXL } from "@zendeskgarden/react-typography";
 import { Spinner } from "@zendeskgarden/react-loaders";
 import ApprovalRequestDetails from "./components/approval-request/ApprovalRequestDetails";
 import ApprovalTicketDetails from "./components/approval-request/ApprovalTicketDetails";
+import AttachmentList from "./components/approval-request/AttachmentList";
 import ApproverActions from "./components/approval-request/ApproverActions";
 import { useApprovalRequest } from "./hooks/useApprovalRequest";
 import type { Organization } from "../ticket-fields/data-types/Organization";
@@ -154,8 +155,16 @@ function ApprovalRequestPage({
         <LeftColumn>
           <XXL isBold>{approvalRequest.subject}</XXL>
           <StyledDescription>{collapsedMessage}</StyledDescription>
-          {approvalRequest.ticket_details && (
-            <ApprovalTicketDetails ticket={approvalRequest.ticket_details} />
+          {approvalRequest.ticket_details ? (
+            <ApprovalTicketDetails
+              ticket={approvalRequest.ticket_details}
+              attachments={approvalRequest.attachments}
+            />
+          ) : (
+            approvalRequest.attachments &&
+            approvalRequest.attachments.length > 0 && (
+              <AttachmentList attachments={approvalRequest.attachments} />
+            )
           )}
         </LeftColumn>
 
