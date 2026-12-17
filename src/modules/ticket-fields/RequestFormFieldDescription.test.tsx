@@ -30,6 +30,7 @@ function makeField(overrides: Partial<TicketFieldObject>): TicketFieldObject {
 
 const baseProps = {
   baseLocale: "en-us",
+  locale: "en-us",
   defaultOrganizationId: null,
   hasAtMentions: false,
   userRole: "end_user",
