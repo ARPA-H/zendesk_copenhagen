@@ -3,6 +3,7 @@
   "cph-theme-ticket-fields.attachments.drop-files-label": "Letakkan file di sini",
   "cph-theme-ticket-fields.attachments.error-separator": "; ",
   "cph-theme-ticket-fields.attachments.file": "File: {{fileName}}, tekan hapus untuk menghapus",
+  "cph-theme-ticket-fields.attachments.file-removed": "{{fileName}} dihapus",
   "cph-theme-ticket-fields.attachments.remove-file": "Hapus file",
   "cph-theme-ticket-fields.attachments.remove-file-aria-label": "Hapus File: {{fileName}}",
   "cph-theme-ticket-fields.attachments.stop-upload": "Berhenti mengunggah",
@@ -16,6 +17,7 @@
   "cph-theme-ticket-fields.lookup-field.loading-options": "Memuat item...",
   "cph-theme-ticket-fields.lookup-field.no-matches-found": "Tidak ditemukan kecocokan",
   "cph-theme-ticket-fields.lookup-field.placeholder": "Cari {{label}}",
+  "cph-theme-ticket-fields.multi-lookup-field.max-reached": "Anda telah mencapai batas {{max}} nilai.",
   "cph-theme-ticket-fields.search-field.no-matches-found": "Tidak ditemukan kecocokan",
   "cph-theme-ticket-fields.search-field.placeholder": "Cari {{label}}",
   "cph-theme-ticket-fields.upload-failed-title": "{{fileName}} unggahan gagal"

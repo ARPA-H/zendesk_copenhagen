@@ -3,6 +3,7 @@ import { ThemeProvider } from "styled-components";
 import { DEFAULT_THEME } from "@zendeskgarden/react-theming";
 import { ServiceCatalogItem } from "./ServiceCatalogItem";
 import { submitServiceItemRequest } from "./submitServiceItemRequest";
+import { focusFirstInvalidField } from "./focusFirstInvalidField";
 import * as notifications from "../../../shared/notifications";
 import type { ServiceCatalogItem as ServiceCatalogItemType } from "../../data-types/ServiceCatalogItem";
 import type { TicketFieldObject } from "../../../ticket-fields/data-types/TicketFieldObject";
@@ -35,20 +36,17 @@ jest.mock("../../../shared/notifications", () => ({
   addFlashNotification: jest.fn(),
 }));
 
-// Mock useAttachmentsOption
-jest.mock("../../hooks/useAttachmentsOption", () => ({
-  useAttachmentsOption: jest.fn(),
-}));
-
 jest.mock("./ItemRequestForm", () => ({
   ItemRequestForm: ({
     onSubmit,
     isPreviewMode,
+    requesterId,
     isSubmitting,
     setSelectedUser,
   }: {
     onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
     isPreviewMode?: boolean;
+    requesterId: number;
     isSubmitting?: boolean;
     setSelectedUser: (user: {
       id: string;
@@ -59,6 +57,7 @@ jest.mock("./ItemRequestForm", () => ({
     <form
       data-testid="item-request-form"
       data-preview-mode={isPreviewMode ? "true" : "false"}
+      data-user-id={requesterId}
       onSubmit={onSubmit}
     >
       <button
@@ -87,6 +86,10 @@ jest.mock("./ItemRequestForm", () => ({
   ASSET_KEY: "zen:custom_object:standard::itam_asset",
 }));
 
+jest.mock("./focusFirstInvalidField", () => ({
+  focusFirstInvalidField: jest.fn(),
+}));
+
 // Mock PreviewModeBanner so we can assert it renders without testing portal
 // behaviour here (it has its own dedicated specs).
 jest.mock("./PreviewModeBanner", () => ({
@@ -95,7 +98,6 @@ jest.mock("./PreviewModeBanner", () => ({
 
 import { useServiceCatalogItem } from "../../hooks/useServiceCatalogItem";
 import { useItemFormFields } from "../../hooks/useItemFormFields";
-import { useAttachmentsOption } from "../../hooks/useAttachmentsOption";
 
 const mockUseServiceCatalogItem = useServiceCatalogItem as jest.MockedFunction<
   typeof useServiceCatalogItem
@@ -110,6 +112,8 @@ const mockSubmitServiceItemRequest =
 const mockNotify = notifications.notify as jest.MockedFunction<
   typeof notifications.notify
 >;
+const mockFocusFirstInvalidField =
+  focusFirstInvalidField as jest.MockedFunction<typeof focusFirstInvalidField>;
 
 const renderWithTheme = (component: React.ReactElement) => {
   return render(
@@ -119,8 +123,9 @@ const renderWithTheme = (component: React.ReactElement) => {
 
 describe("ServiceCatalogItem", () => {
   const defaultProps = {
-    serviceCatalogItemId: 1,
+    serviceCatalogItemId: "item-1",
     baseLocale: "en-us",
+    locale: "en-us",
     hasAtMentions: false,
     userRole: "end_user",
     userId: 123,
@@ -131,19 +136,14 @@ describe("ServiceCatalogItem", () => {
   };
 
   const mockServiceCatalogItem: ServiceCatalogItemType = {
-    id: 1,
+    id: "item-1",
     name: "Test Service",
     description: "Test Description",
-    form_id: 100,
+    form_id: "form-100",
     thumbnail_url: "",
     categories: [],
     is_request_on_behalf: false,
     published_at: "2025-01-01T00:00:00Z",
-    custom_object_fields: {
-      "standard::asset_option": "",
-      "standard::asset_type_option": "",
-      "standard::attachment_option": "",
-    },
   };
 
   const mockDraftServiceCatalogItem: ServiceCatalogItemType = {
@@ -186,18 +186,8 @@ describe("ServiceCatalogItem", () => {
     relationship_target_type: "standard::service_catalog_item",
   };
 
-  const mockUseAttachmentsOption = useAttachmentsOption as jest.MockedFunction<
-    typeof useAttachmentsOption
-  >;
-
   beforeEach(() => {
     jest.clearAllMocks();
-
-    mockUseAttachmentsOption.mockReturnValue({
-      attachmentsOption: undefined,
-      errorAttachmentsOption: null,
-      isLoadingAttachmentsOption: false,
-    });
 
     mockUseServiceCatalogItem.mockReturnValue({
       serviceCatalogItem: mockServiceCatalogItem,
@@ -457,6 +447,49 @@ describe("ServiceCatalogItem", () => {
       expect(screen.getByTestId("submit-button")).not.toBeDisabled();
     });
 
+    it("hands focus to the first field the errors show, so a failed submit is not left on Submit", async () => {
+      const fields = [
+        {
+          id: 1,
+          name: "custom_fields_1",
+          type: "text",
+          description: "Field 1",
+          label: "Field 1",
+          required: true,
+          options: [],
+          value: null,
+          error: null,
+        },
+      ];
+
+      mockUseItemFormFields.mockReturnValue({
+        requestFields: fields,
+        associatedLookupField: mockAssociatedLookupField,
+        categoryLookupField: null,
+        error: null,
+        setRequestFields: jest.fn(),
+        handleChange: jest.fn(),
+        isRequestFieldsLoading: false,
+        assetTypeHiddenValue: "",
+        isAssetTypeHidden: false,
+        assetTypeIds: [],
+        assetIds: [],
+      });
+
+      renderWithTheme(<ServiceCatalogItem {...defaultProps} />);
+
+      // What focus does with the real field components is covered in
+      // focusFirstInvalidField.spec.tsx; here it only has to be asked, for
+      // this form, after validation fails and never before the request.
+      const form = screen.getByTestId("item-request-form");
+      fireEvent.submit(form);
+
+      await waitFor(() =>
+        expect(mockFocusFirstInvalidField).toHaveBeenCalledWith(form)
+      );
+      expect(mockSubmitServiceItemRequest).not.toHaveBeenCalled();
+    });
+
     it("preserves fields hidden by a conditional rule when merging validation errors", async () => {
       const setRequestFields = jest.fn();
       const visibleField = {
@@ -609,10 +642,15 @@ describe("ServiceCatalogItem", () => {
           expect.objectContaining({
             type: "error",
             title: "Service couldn't be submitted",
-            message: "Give it a moment and try it again",
           })
         );
       });
+
+      renderLastNotifyMessage();
+      expect(
+        screen.getByText("Check the form for errors and try again.")
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Field is required")).not.toBeInTheDocument();
     });
 
     it("lights up the matching field with the backend error when field_id is present", async () => {
@@ -677,13 +715,82 @@ describe("ServiceCatalogItem", () => {
       ]);
     });
 
+    it("hands focus to the first field the server's errors show, once they are set, and frees the submit button", async () => {
+      const setRequestFields = jest.fn();
+      mockUseItemFormFields.mockReturnValue({
+        requestFields: mockRequestFields,
+        associatedLookupField: mockAssociatedLookupField,
+        categoryLookupField: null,
+        error: null,
+        setRequestFields,
+        handleChange: jest.fn(),
+        isRequestFieldsLoading: false,
+        assetTypeHiddenValue: "",
+        isAssetTypeHidden: false,
+        assetTypeIds: [],
+        assetIds: [],
+      });
+
+      mockSubmitServiceItemRequest.mockResolvedValue({
+        ok: false,
+        status: 422,
+        json: () =>
+          Promise.resolve({
+            error: "RecordInvalid",
+            description: "Record validation errors",
+            details: {
+              base: [
+                {
+                  description: "Product name: cannot be blank",
+                  error: "cannot be blank",
+                  field_id: 1,
+                },
+              ],
+            },
+          }),
+      } as unknown as Response);
+
+      renderWithTheme(<ServiceCatalogItem {...defaultProps} />);
+
+      const form = screen.getByTestId("item-request-form");
+      fireEvent.submit(form);
+
+      await waitFor(() =>
+        expect(mockFocusFirstInvalidField).toHaveBeenCalledWith(form)
+      );
+
+      // The field errors have to be set before focus is asked for, or the
+      // field it would land on is not marked yet.
+      const lastErrorUpdate = Math.max(
+        ...setRequestFields.mock.invocationCallOrder
+      );
+      expect(lastErrorUpdate).toBeLessThan(
+        mockFocusFirstInvalidField.mock.invocationCallOrder[0]
+      );
+      expect(screen.getByTestId("submit-button")).not.toBeDisabled();
+    });
+
+    it("does not ask for a focus handoff when the failure is not a validation error", async () => {
+      mockSubmitServiceItemRequest.mockResolvedValue({
+        ok: false,
+        status: 500,
+      } as unknown as Response);
+
+      renderWithTheme(<ServiceCatalogItem {...defaultProps} />);
+
+      fireEvent.submit(screen.getByTestId("item-request-form"));
+
+      await waitFor(() => expect(mockNotify).toHaveBeenCalled());
+      expect(mockFocusFirstInvalidField).not.toHaveBeenCalled();
+    });
+
     const renderLastNotifyMessage = () => {
       const lastCall =
         mockNotify.mock.calls[mockNotify.mock.calls.length - 1]?.[0];
       return renderWithTheme(<>{lastCall?.message}</>);
     };
 
-    it("should surface the underlying description when a 422 error has no field_id", async () => {
+    it("should show the generic form errors message instead of the raw description when a 422 error has no field_id", async () => {
       const errorResponse = {
         ok: false,
         status: 422,
@@ -722,11 +829,14 @@ describe("ServiceCatalogItem", () => {
 
       renderLastNotifyMessage();
       expect(
-        screen.getByText("What are you looking for? cannot be blank")
+        screen.getByText("Check the form for errors and try again.")
       ).toBeInTheDocument();
+      expect(
+        screen.queryByText("What are you looking for? cannot be blank")
+      ).not.toBeInTheDocument();
     });
 
-    it("should not show the refresh message when a 422 error has no field_id", async () => {
+    it("should show the generic form errors message when a 422 error has no field_id", async () => {
       const errorResponse = {
         ok: false,
         status: 422,
@@ -759,6 +869,9 @@ describe("ServiceCatalogItem", () => {
       });
 
       renderLastNotifyMessage();
+      expect(
+        screen.getByText("Check the form for errors and try again.")
+      ).toBeInTheDocument();
       expect(
         screen.queryByText(/Refresh the page and try again/i)
       ).not.toBeInTheDocument();
@@ -852,8 +965,10 @@ describe("ServiceCatalogItem", () => {
 
       // Should not throw and should handle gracefully (no notification when no errors in base array)
       await waitFor(() => {
-        expect(mockNotify).not.toHaveBeenCalled();
+        expect(mockSubmitServiceItemRequest).toHaveBeenCalled();
       });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(mockNotify).not.toHaveBeenCalled();
     });
 
     it("should merge field errors onto the full field list via a functional update, preserving fields hidden by end-user conditions", async () => {
@@ -1061,6 +1176,39 @@ describe("ServiceCatalogItem", () => {
         submitterLabel: expect.stringContaining("Submitter: {{name}}"),
         requesterLabel: expect.stringContaining("Requester: {{name}}"),
       });
+    });
+  });
+
+  describe("request on behalf requester pass-down", () => {
+    const renderOnBehalfItem = () => {
+      mockUseServiceCatalogItem.mockReturnValue({
+        serviceCatalogItem: {
+          ...mockServiceCatalogItem,
+          is_request_on_behalf: true,
+        },
+        errorFetchingItem: null,
+      });
+      renderWithTheme(<ServiceCatalogItem {...defaultProps} />);
+    };
+
+    it("keeps the signed-in user id when no beneficiary is selected", () => {
+      renderOnBehalfItem();
+
+      expect(screen.getByTestId("item-request-form")).toHaveAttribute(
+        "data-user-id",
+        "123"
+      );
+    });
+
+    it("hands the selected beneficiary's id to ItemRequestForm as userId", () => {
+      renderOnBehalfItem();
+
+      fireEvent.click(screen.getByTestId("select-beneficiary"));
+
+      expect(screen.getByTestId("item-request-form")).toHaveAttribute(
+        "data-user-id",
+        "789"
+      );
     });
   });
 });

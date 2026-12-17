@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { REQUIRED_ENV, missingEnv, createTokenProvider } = require('./zendeskAuth');
 
 const brandId = process.env['BRAND_ID'];
 const filePath = process.argv[2];
@@ -8,22 +9,23 @@ if (!brandId || !filePath) {
     process.exit(1);
 }
 
-if (!process.env['ZENDESK_SUBDOMAIN'] || !process.env['ZENDESK_EMAIL'] || !process.env['ZENDESK_TOKEN']) {
-    console.error('Missing required environment variables: ZENDESK_SUBDOMAIN, ZENDESK_EMAIL, ZENDESK_TOKEN');
+if (missingEnv().length) {
+    console.error(`Missing required environment variables: ${missingEnv().join(', ')} (need ${REQUIRED_ENV.join(', ')})`);
     process.exit(1);
 }
 
-const authValue = Buffer.from(`${process.env['ZENDESK_EMAIL']}/token:${process.env['ZENDESK_TOKEN']}`).toString('base64');
+const getToken = createTokenProvider(['themes:read', 'themes:write']);
 const baseURL = `https://${process.env['ZENDESK_SUBDOMAIN']}.zendesk.com/api/v2`;
 const MAX_WAIT_TIME = 5 * 60 * 1000;
 
 async function zendeskFetch(endpoint, options = {}) {
     const url = `${baseURL}${endpoint}`;
+    const token = await getToken();
     const response = await fetch(url, {
         ...options,
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Basic ${authValue}`,
+            'Authorization': `Bearer ${token}`,
             ...options.headers,
         },
     });

@@ -3,6 +3,7 @@
   "cph-theme-ticket-fields.attachments.drop-files-label": "将文件放在此处",
   "cph-theme-ticket-fields.attachments.error-separator": "； ",
   "cph-theme-ticket-fields.attachments.file": "文件：{{fileName}}，按删除键移除",
+  "cph-theme-ticket-fields.attachments.file-removed": "{{fileName}} 已移除",
   "cph-theme-ticket-fields.attachments.remove-file": "移除文件",
   "cph-theme-ticket-fields.attachments.remove-file-aria-label": "移除文件：{{fileName}}",
   "cph-theme-ticket-fields.attachments.stop-upload": "停止上传",
@@ -16,6 +17,7 @@
   "cph-theme-ticket-fields.lookup-field.loading-options": "正在加载项目…",
   "cph-theme-ticket-fields.lookup-field.no-matches-found": "未找到匹配项",
   "cph-theme-ticket-fields.lookup-field.placeholder": "搜索 {{label}}",
+  "cph-theme-ticket-fields.multi-lookup-field.max-reached": "您已达到 {{max}} 个值的限制。",
   "cph-theme-ticket-fields.search-field.no-matches-found": "未找到匹配项",
   "cph-theme-ticket-fields.search-field.placeholder": "搜索 {{label}}",
   "cph-theme-ticket-fields.upload-failed-title": "{{fileName}} 上传失败"

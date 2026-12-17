@@ -3,6 +3,7 @@
   "cph-theme-ticket-fields.attachments.drop-files-label": "Solte os ficheiros aqui",
   "cph-theme-ticket-fields.attachments.error-separator": "; ",
   "cph-theme-ticket-fields.attachments.file": "Prima Eliminar para remover o ficheiro: {{fileName}}",
+  "cph-theme-ticket-fields.attachments.file-removed": "Removido: {{fileName}}",
   "cph-theme-ticket-fields.attachments.remove-file": "Remover ficheiro",
   "cph-theme-ticket-fields.attachments.remove-file-aria-label": "Remover ficheiro: {{fileName}}",
   "cph-theme-ticket-fields.attachments.stop-upload": "Parar o carregamento",
@@ -16,6 +17,7 @@
   "cph-theme-ticket-fields.lookup-field.loading-options": "A carregar itens...",
   "cph-theme-ticket-fields.lookup-field.no-matches-found": "Nenhuma correspondência encontrada",
   "cph-theme-ticket-fields.lookup-field.placeholder": "Pesquisar {{label}}",
+  "cph-theme-ticket-fields.multi-lookup-field.max-reached": "Atingiu o limite de {{max}} valores.",
   "cph-theme-ticket-fields.search-field.no-matches-found": "Nenhuma correspondência encontrada",
   "cph-theme-ticket-fields.search-field.placeholder": "Pesquisar {{label}}",
   "cph-theme-ticket-fields.upload-failed-title": "Erro ao carregar {{fileName}}"
