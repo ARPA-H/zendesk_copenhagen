@@ -232,7 +232,7 @@ describe("AttachmentList", () => {
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
 
-    render(<AttachmentList attachments={attachments} />);
+    render(<AttachmentList attachments={attachments} locale="en-us" />);
 
     await userEvent.click(
       screen.getByRole("button", { name: "Preview file: document.doc" })
@@ -265,7 +265,7 @@ describe("AttachmentList", () => {
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
 
-    render(<AttachmentList attachments={attachments} />);
+    render(<AttachmentList attachments={attachments} locale="en-us" />);
 
     const first = screen.getByRole("button", {
       name: "Download file: first.doc",
