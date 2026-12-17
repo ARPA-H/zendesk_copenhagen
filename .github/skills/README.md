@@ -78,7 +78,7 @@ Add an entry to [`.github/subtree-consumers.json`](.github/subtree-consumers.jso
 
 #### Copy the sync-back workflow
 
-Copy [`.github/workflows/consumer-sync-back.template.yml`](.github/workflows/consumer-sync-back.template.yml) into `.github/workflows/` of the consumer repo. Update the `paths` filter and `PREFIX` variable if your subtree prefix differs from `.github/skills`.
+Copy [`.github/workflows/consumer-sync-back.template.yml`](.github/workflows/consumer-sync-back.template.yml) into `.github/workflows/` of the consumer repo. Update the `paths` filter and `PREFIX` variable if your subtree prefix differs from `.github/skills`. If the consumer's configured `branch` is not `main`, also set the workflow's `on.push.branches` filter to that branch; otherwise edits on that branch never open a proposal back to `skills`.
 
 #### Add the secret
 

@@ -22,7 +22,7 @@ name: Propose subtree changes to skills
 
 on:
   push:
-    branches: [main]
+    branches: [main] # Update if this consumer's subtree branch is not main
     paths:
       - ".github/skills/**" # Update if your subtree prefix differs
 
