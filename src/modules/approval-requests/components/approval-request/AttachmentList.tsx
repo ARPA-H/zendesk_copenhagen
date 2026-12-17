@@ -17,6 +17,7 @@ import FilePresentationIcon from "@zendeskgarden/svg-icons/src/16/file-presentat
 import FileSpreadsheetIcon from "@zendeskgarden/svg-icons/src/16/file-spreadsheet-stroke.svg";
 import FileZipIcon from "@zendeskgarden/svg-icons/src/16/file-zip-stroke.svg";
 import type { ApprovalRequestAttachment } from "../../types";
+import { formatFileSize, formatShortDate } from "../../utils";
 
 // Show up to this many attachments; anything beyond collapses behind a
 // "+N more" expander
@@ -151,9 +152,13 @@ const AttachmentFileIcon = styled.div`
 
 const AttachmentName = styled(MD)`
   flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  // Long filenames are often a single unbroken token, so allow mid-word breaks
+  overflow-wrap: anywhere;
 `;
 
 const iconActionCss = css`
@@ -190,9 +195,10 @@ const BlockedTag = styled(Tag)`
 
 interface AttachmentListProps {
   attachments: ApprovalRequestAttachment[];
+  locale: string;
 }
 
-function AttachmentList({ attachments }: AttachmentListProps) {
+function AttachmentList({ attachments, locale }: AttachmentListProps) {
   const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
   const [busyAttachmentIds, setBusyAttachmentIds] = useState<Set<string>>(
@@ -342,9 +348,30 @@ function AttachmentList({ attachments }: AttachmentListProps) {
               <AttachmentFileIcon aria-hidden="true">
                 <FileTypeIcon />
               </AttachmentFileIcon>
-              <AttachmentName title={attachment.filename}>
-                {attachment.filename}
-              </AttachmentName>
+              <Tooltip
+                content={
+                  <>
+                    {attachment.filename}
+                    <br />
+                    {t(
+                      "approval-requests.request.ticket-details.attachments.added-by-tooltip",
+                      "Added by {{addedBy}} on {{addedDate}}. File size {{fileSize}}.",
+                      {
+                        addedBy: attachment.created_by,
+                        addedDate: formatShortDate(
+                          attachment.created_at,
+                          locale
+                        ),
+                        fileSize: formatFileSize(attachment.size, locale),
+                      }
+                    )}
+                  </>
+                }
+              >
+                <AttachmentName tabIndex={0}>
+                  {attachment.filename}
+                </AttachmentName>
+              </Tooltip>
               {isBlocked ? (
                 <Tooltip
                   content={t(

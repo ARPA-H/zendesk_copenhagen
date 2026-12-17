@@ -159,11 +159,15 @@ function ApprovalRequestPage({
             <ApprovalTicketDetails
               ticket={approvalRequest.ticket_details}
               attachments={approvalRequest.attachments}
+              locale={baseLocale}
             />
           ) : (
             approvalRequest.attachments &&
             approvalRequest.attachments.length > 0 && (
-              <AttachmentList attachments={approvalRequest.attachments} />
+              <AttachmentList
+                attachments={approvalRequest.attachments}
+                locale={baseLocale}
+              />
             )
           )}
         </LeftColumn>
