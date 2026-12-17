@@ -438,11 +438,25 @@ describe("AttachmentList", () => {
 
     await userEvent.hover(screen.getByText("report.pdf"));
 
-    expect(
-      await screen.findByText(
-        "Added by Kate on Dec 09, 2026. File size 2.94 MB."
-      )
-    ).toBeInTheDocument();
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent("report.pdf");
+    expect(tooltip).toHaveTextContent(
+      "Added by Kate on Dec 09, 2026. File size 2.94 MB."
+    );
+  });
+
+  it("shows the attachment tooltip when the file name receives keyboard focus", async () => {
+    render(
+      <AttachmentList
+        attachments={[mockAttachment(1, "report.pdf")]}
+        locale="en-us"
+      />
+    );
+
+    await userEvent.tab();
+
+    expect(screen.getByText("report.pdf")).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("report.pdf");
   });
 
   it("renders a blocked state without preview or download links when the malware scan found malware", () => {

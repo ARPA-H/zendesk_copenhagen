@@ -27,8 +27,13 @@ export default function OrganizationsDropdown({
 }: OrganizationsDropdownProps): JSX.Element {
   const { t } = useTranslation();
 
-  const { searchResults, isSearching, search, clearSearch } =
-    useOrganizationSearch();
+  const {
+    searchResults,
+    isSearching,
+    error: searchError,
+    search,
+    clearSearch,
+  } = useOrganizationSearch();
 
   // The text typed in the input. Typing stays local to the dropdown: it
   // searches organizations but never changes the selection or the URL.
@@ -155,10 +160,17 @@ export default function OrganizationsDropdown({
         {displayedOrganizations.length === 0 && !isSearching ? (
           <Option
             isDisabled
-            label={t(
-              "guide-requests-app.filters-modal.no-matches-found",
-              "No matches found"
-            )}
+            label={
+              searchError
+                ? t(
+                    "guide-requests-app.organization-search-error",
+                    "Unable to search organizations. Please try again."
+                  )
+                : t(
+                    "guide-requests-app.filters-modal.no-matches-found",
+                    "No matches found"
+                  )
+            }
             value=""
           />
         ) : (

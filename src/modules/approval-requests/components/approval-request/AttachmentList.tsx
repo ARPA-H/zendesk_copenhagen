@@ -349,17 +349,28 @@ function AttachmentList({ attachments, locale }: AttachmentListProps) {
                 <FileTypeIcon />
               </AttachmentFileIcon>
               <Tooltip
-                content={t(
-                  "approval-requests.request.ticket-details.attachments.added-by-tooltip",
-                  "Added by {{addedBy}} on {{addedDate}}. File size {{fileSize}}.",
-                  {
-                    addedBy: attachment.created_by,
-                    addedDate: formatShortDate(attachment.created_at, locale),
-                    fileSize: formatFileSize(attachment.size, locale),
-                  }
-                )}
+                content={
+                  <>
+                    {attachment.filename}
+                    <br />
+                    {t(
+                      "approval-requests.request.ticket-details.attachments.added-by-tooltip",
+                      "Added by {{addedBy}} on {{addedDate}}. File size {{fileSize}}.",
+                      {
+                        addedBy: attachment.created_by,
+                        addedDate: formatShortDate(
+                          attachment.created_at,
+                          locale
+                        ),
+                        fileSize: formatFileSize(attachment.size, locale),
+                      }
+                    )}
+                  </>
+                }
               >
-                <AttachmentName>{attachment.filename}</AttachmentName>
+                <AttachmentName tabIndex={0}>
+                  {attachment.filename}
+                </AttachmentName>
               </Tooltip>
               {isBlocked ? (
                 <Tooltip
