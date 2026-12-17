@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { renderHookWithUpdates as renderHook } from "../../test/renderHookWithUpdates";
 import type { AccessibleOrganization } from "../data-types";
 import { useAccessibleOrganization } from "./useAccessibleOrganization";
@@ -151,10 +152,18 @@ describe("useAccessibleOrganization", () => {
       default: null,
     });
 
-    resolveFirst(okResponse(accessibleOrganization({ id: 1, name: "First" })));
-    await Promise.resolve();
+    await act(async () => {
+      resolveFirst(
+        okResponse(accessibleOrganization({ id: 1, name: "First" }))
+      );
+      // Let the stale response body finish parsing too
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
 
-    expect(result.current.organization?.name).toBe("Second");
+    expect(result.current).toEqual({
+      organization: { id: 2, name: "Second", default: null },
+      isLoading: false,
+    });
   });
 
   test("stops returning the organization when the id is cleared", async () => {

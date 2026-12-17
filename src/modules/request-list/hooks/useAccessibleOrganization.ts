@@ -32,18 +32,25 @@ export function useAccessibleOrganization(organizationId?: number): {
           { signal }
         );
         if (!response.ok) {
-          setResult({ organizationId, organization: null });
+          if (!signal.aborted)
+            setResult({ organizationId, organization: null });
           return;
         }
         const { organization }: AccessibleOrganizationResponse =
           await response.json();
+
+        // A superseded lookup can still settle after fetch resolved
+        if (signal.aborted) return;
 
         setResult({
           organizationId,
           organization: toOrganizations([organization])[0] ?? null,
         });
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
+        if (
+          signal.aborted ||
+          (error instanceof DOMException && error.name === "AbortError")
+        ) {
           return;
         }
         setResult({ organizationId, organization: null });
